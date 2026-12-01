@@ -2,7 +2,7 @@ services:
   delivery:
     image: eclipse-temurin:17-jre
     working_dir: /app
-    command: ["java", "-Ddelivery.host=0.0.0.0", "-jar", "delivery.jar"]
+    command: ["java", "-Dapp.config=/app/config/dev.properties", "-Ddelivery.host=0.0.0.0", "-jar", "delivery.jar"]
     ports:
       - "127.0.0.1:8081:8081"
     volumes:
@@ -12,6 +12,7 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - ./config:/app/config:ro
 
   prometheus:
     image: prom/prometheus:v3.5.0

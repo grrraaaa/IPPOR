@@ -2,6 +2,7 @@ package food.delivery;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import food.delivery.config.ApplicationConfig;
 import food.delivery.model.Customer;
 import food.delivery.model.Dish;
 import food.delivery.model.Order;
@@ -26,23 +27,37 @@ public class Application {
     private static final Logger LOG = LoggerFactory.getLogger(Application.class);
 
     public static void main(String[] args) throws IOException {
+        ApplicationConfig config;
+        try {
+            config = ApplicationConfig.load();
+        } catch (IllegalArgumentException e) {
+            LOG.error("Application startup aborted due to invalid configuration: {}", e.getMessage());
+            System.exit(1);
+            return;
+        }
+
+        if (args.length == 1 && "--check-config".equals(args[0])) {
+            LOG.info("Configuration check passed: {}", config);
+            return;
+        }
+
         PrometheusMeterRegistry registry = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
         if (args.length == 1 && "--demo".equals(args[0])) {
             try {
-                runDemo(registry);
+                runDemo(config, registry);
             } finally {
                 registry.close();
             }
             return;
         }
 
-        OrderService service = new OrderService(new InMemoryOrderRepository(), registry);
+        OrderService service = new OrderService(new InMemoryOrderRepository(), registry, config);
         AtomicInteger orderIds = new AtomicInteger();
         Customer alice = new Customer(1, "Alice");
         Dish pizza = new Dish("Pizza", 300);
         Dish sushi = new Dish("Sushi", 450);
-        String host = System.getProperty("delivery.host", "127.0.0.1");
-        HttpServer server = HttpServer.create(new InetSocketAddress(host, 8081), 0);
+
+        HttpServer server = HttpServer.create(new InetSocketAddress(config.getHost(), config.getPort()), 0);
         server.createContext("/", exchange -> {
             switch (exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath()) {
                 case "GET /metrics":
@@ -62,7 +77,9 @@ public class Application {
             }
         });
         server.start();
-        LOG.info("Food Delivery listening on {}:8081, minimum order amount: {}", host, OrderService.MIN_ORDER_AMOUNT);
+        LOG.info("{} listening on {}:{} [env={}, minOrderAmount={}, deliveryFee={}]",
+            config.getAppName(), config.getHost(), config.getPort(),
+            config.getEnvironment(), config.getMinOrderAmount(), config.getDeliveryFee());
     }
 
     private static void submitOrder(HttpExchange exchange, OrderService service, int id,
@@ -77,7 +94,7 @@ public class Application {
             respond(exchange, 500, "Order could not be saved\n");
             return;
         }
-        respond(exchange, 201, "Created order #" + order.getId() + "\n");
+        respond(exchange, 201, "Created order #" + order.getId() + ", total=" + order.getTotal() + "\n");
     }
 
     private static void respond(HttpExchange exchange, int status, String message) throws IOException {
@@ -90,33 +107,60 @@ public class Application {
         }
     }
 
-    private static void runDemo(PrometheusMeterRegistry registry) {
+    private static void runDemo(ApplicationConfig config, PrometheusMeterRegistry registry) {
         OrderRepository repo = new InMemoryOrderRepository();
-        OrderService service = new OrderService(repo, registry);
+        OrderService service = new OrderService(repo, registry, config);
 
         Customer alice = new Customer(1, "Alice");
         Dish pizza = new Dish("Pizza", 300);
+        Dish cola = new Dish("Cola", 100);
+        Dish salad = new Dish("Salad", 150);
         Dish sushi = new Dish("Sushi", 450);
 
-        LOG.info("Food Delivery demo, minimum order amount: {}", OrderService.MIN_ORDER_AMOUNT);
+        LOG.info("Starting {} demo [env={}, minOrderAmount={}, deliveryFee={}]",
+            config.getAppName(), config.getEnvironment(), config.getMinOrderAmount(), config.getDeliveryFee());
 
-        // Сценарий 1: успешное оформление (INFO)
-        placeOrder(service, 1, alice, Arrays.asList(pizza, sushi));
-        // Сценарий 2: сумма ниже минимума (WARN)
-        placeOrder(service, 2, alice, Arrays.asList(pizza));
-        // Сценарий 3: сбой хранилища (ERROR)
-        OrderService broken = new OrderService(order -> {
-            throw new IllegalStateException("Order storage is unavailable");
-        }, registry);
-        placeOrder(broken, 3, alice, Arrays.asList(pizza, sushi));
+        // Order #1: subtotal 550 (accepted in dev where min=300, rejected in test where min=800)
+        placeOrder(service, 1, alice, Arrays.asList(pizza, cola, salad));
+
+        // Order #2: subtotal 900 (accepted in both dev and test, final total depends on deliveryFee)
+        Order largeOrder = placeOrder(service, 2, alice, Arrays.asList(pizza, sushi, salad));
+
+        // Order #3: subtotal 100 (below minimum in both dev and test)
+        placeOrder(service, 3, alice, Collections.singletonList(cola));
+
+        // Admin promo code scenario using secret from environment/Jenkins Credentials
+        if (largeOrder != null) {
+            String runtimeSecret = resolveRuntimeSecret();
+            if (config.hasAdminPromoSecret()) {
+                Order discounted = service.applyAdminPromoCode(largeOrder, "ADMIN200", 200.0, runtimeSecret);
+                LOG.info("DEMO RESULT: admin promo applied to order #{}, final total={}",
+                    discounted.getId(), discounted.getTotal());
+            } else {
+                LOG.info("DEMO RESULT: admin promo skipped (no {} secret provided)",
+                    ApplicationConfig.ENV_ADMIN_SECRET);
+            }
+        }
     }
 
-    private static void placeOrder(OrderService service, int id, Customer customer, List<Dish> dishes) {
+    private static String resolveRuntimeSecret() {
+        String sysSecret = System.getProperty(ApplicationConfig.PROP_ADMIN_SECRET);
+        if (sysSecret != null && !sysSecret.trim().isEmpty()) {
+            return sysSecret.trim();
+        }
+        return System.getenv(ApplicationConfig.ENV_ADMIN_SECRET);
+    }
+
+    private static Order placeOrder(OrderService service, int id, Customer customer, List<Dish> dishes) {
         try {
             Order order = service.placeOrder(id, customer, dishes);
-            LOG.info("ACCEPTED order #{} for {}", order.getId(), order.getCustomer().getName());
+            LOG.info("ACCEPTED order #{} for {}: subtotal={}, deliveryFee={}, total={}",
+                order.getId(), order.getCustomer().getName(),
+                order.getSubtotal(), order.getDeliveryFee(), order.getTotal());
+            return order;
         } catch (RuntimeException e) {
             LOG.info("REJECTED order #{}: {}", id, e.getMessage());
+            return null;
         }
     }
 }

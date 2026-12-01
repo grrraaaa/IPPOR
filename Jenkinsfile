@@ -5,6 +5,14 @@ pipeline {
         skipDefaultCheckout()
     }
 
+    parameters {
+        choice(
+            name: 'APP_ENV',
+            choices: ['dev', 'test'],
+            description: 'Target environment configuration (config/dev.properties or config/test.properties)'
+        )
+    }
+
     environment {
         JAVA_HOME = 'C:/jdk17'
     }
@@ -37,10 +45,27 @@ pipeline {
                 archiveArtifacts artifacts: 'target/delivery-*.jar', fingerprint: true
             }
         }
+        stage('Verify Configuration') {
+            steps {
+                script {
+                    if (!(params.APP_ENV in ['dev', 'test'])) {
+                        error("Unsupported APP_ENV: ${params.APP_ENV}")
+                    }
+                    def configFile = "config/${params.APP_ENV}.properties"
+                    echo "Verifying configuration for environment: ${params.APP_ENV} (${configFile})"
+                    withCredentials([
+                        string(credentialsId: 'delivery-admin-promo-secret', variable: 'APP_ADMIN_PROMO_SECRET')
+                    ]) {
+                        bat "\"%JAVA_HOME%/bin/java\" -Dapp.config=${configFile} -jar target/delivery-1.0-SNAPSHOT.jar --check-config"
+                        bat "\"%JAVA_HOME%/bin/java\" -Dapp.config=${configFile} -jar target/delivery-1.0-SNAPSHOT.jar --demo"
+                    }
+                }
+            }
+        }
     }
 
     post {
-        success { echo 'BUILD SUCCESS: Build -> Static Analysis -> Test -> Package passed' }
-        failure { echo 'BUILD FAILURE: check Console Output (compilation, Checkstyle or tests)' }
+        success { echo "BUILD SUCCESS: Build -> Static Analysis -> Test -> Package -> Verify Configuration (${params.APP_ENV}) passed" }
+        failure { echo 'BUILD FAILURE: check Console Output (compilation, Checkstyle, tests or configuration check)' }
     }
 }

@@ -13,3 +13,9 @@ target/
 *.log
 Thumbs.db
 logs/
+
+# Local secrets (keep config/dev.properties and config/test.properties in Git)
+config/*.local.properties
+config/secrets.properties
+.env
+
