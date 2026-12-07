@@ -53,11 +53,13 @@ pipeline {
                     }
                     def configFile = "config/${params.APP_ENV}.properties"
                     echo "Verifying configuration for environment: ${params.APP_ENV} (${configFile})"
-                    withCredentials([
-                        string(credentialsId: 'delivery-admin-promo-secret', variable: 'APP_ADMIN_PROMO_SECRET')
-                    ]) {
-                        bat "\"%JAVA_HOME%/bin/java\" -Dapp.config=${configFile} -jar target/delivery-1.0-SNAPSHOT.jar --check-config"
-                        bat "\"%JAVA_HOME%/bin/java\" -Dapp.config=${configFile} -jar target/delivery-1.0-SNAPSHOT.jar --demo"
+                    withEnv(["APP_CONFIG=${configFile}"]) {
+                        withCredentials([
+                            string(credentialsId: 'delivery-admin-promo-secret', variable: 'APP_ADMIN_PROMO_SECRET')
+                        ]) {
+                            bat '"%JAVA_HOME%/bin/java" -jar target/delivery-1.0-SNAPSHOT.jar --check-config'
+                            bat '"%JAVA_HOME%/bin/java" -jar target/delivery-1.0-SNAPSHOT.jar --demo'
+                        }
                     }
                 }
             }

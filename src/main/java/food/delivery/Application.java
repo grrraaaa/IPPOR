@@ -131,9 +131,9 @@ public class Application {
 
         // Admin promo code scenario using secret from environment/Jenkins Credentials
         if (largeOrder != null) {
-            String runtimeSecret = resolveRuntimeSecret();
             if (config.hasAdminPromoSecret()) {
-                Order discounted = service.applyAdminPromoCode(largeOrder, "ADMIN200", 200.0, runtimeSecret);
+                Order discounted = service.applyAdminPromoCode(
+                    largeOrder, "ADMIN200", 200.0, System.getenv(ApplicationConfig.ENV_ADMIN_SECRET));
                 LOG.info("DEMO RESULT: admin promo applied to order #{}, final total={}",
                     discounted.getId(), discounted.getTotal());
             } else {
@@ -141,14 +141,6 @@ public class Application {
                     ApplicationConfig.ENV_ADMIN_SECRET);
             }
         }
-    }
-
-    private static String resolveRuntimeSecret() {
-        String sysSecret = System.getProperty(ApplicationConfig.PROP_ADMIN_SECRET);
-        if (sysSecret != null && !sysSecret.trim().isEmpty()) {
-            return sysSecret.trim();
-        }
-        return System.getenv(ApplicationConfig.ENV_ADMIN_SECRET);
     }
 
     private static Order placeOrder(OrderService service, int id, Customer customer, List<Dish> dishes) {

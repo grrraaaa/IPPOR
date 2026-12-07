@@ -11,14 +11,12 @@ mvn -B package -DskipTests
 ## Run with external configurations (same JAR, no rebuild)
 ```powershell
 # DEV (min=300, fee=100)
+$env:APP_CONFIG = "config/dev.properties"
 $env:APP_ADMIN_PROMO_SECRET = "demo-secret-123"
-java "-Dapp.config=config/dev.properties" -jar target/delivery-1.0-SNAPSHOT.jar --demo
+java -jar target/delivery-1.0-SNAPSHOT.jar --demo
 
 # TEST (min=800, fee=250)
-java "-Dapp.config=config/test.properties" -jar target/delivery-1.0-SNAPSHOT.jar --demo
-
-# Via environment variable APP_ENV
-$env:APP_ENV = "test"
+$env:APP_CONFIG = "config/test.properties"
 java -jar target/delivery-1.0-SNAPSHOT.jar --demo
 ```
 
