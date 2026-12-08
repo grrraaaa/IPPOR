@@ -1,27 +1,25 @@
-# Lab 7 — Configuration Management (Food Delivery, Variant 5)
+# Lab 8 — Automated Deployment with Jenkins (Food Delivery, Variant 5)
 
-## Build, Static Analysis, Tests, Package
-```powershell
-mvn -B compile
-mvn -B checkstyle:check
-mvn -B test
-mvn -B package -DskipTests
+## Pipeline stages
+`Checkout → Build → Static Analysis → Test → Package → Deploy (with Backup) → Run and Verify (with Rollback)`
+
+## Deployment directory (outside project)
+```
+C:\JenkinsDeploy\FoodDelivery\
+├── application.jar
+├── config\
+│   ├── dev.properties
+│   └── test.properties
+└── backup\
+    └── previous-application.jar
 ```
 
-## Run with external configurations (same JAR, no rebuild)
+## Run deployed JAR manually
 ```powershell
-# DEV (min=300, fee=100)
-$env:APP_CONFIG = "config/dev.properties"
 $env:APP_ADMIN_PROMO_SECRET = "demo-secret-123"
-java -jar target/delivery-1.0-SNAPSHOT.jar --demo
+$env:APP_CONFIG = "C:\JenkinsDeploy\FoodDelivery\config\dev.properties"
+java -jar C:\JenkinsDeploy\FoodDelivery\application.jar --demo
 
-# TEST (min=800, fee=250)
-$env:APP_CONFIG = "config/test.properties"
-java -jar target/delivery-1.0-SNAPSHOT.jar --demo
+$env:APP_CONFIG = "C:\JenkinsDeploy\FoodDelivery\config\test.properties"
+java -jar C:\JenkinsDeploy\FoodDelivery\application.jar --demo
 ```
-
-## Jenkins setup
-1. Create a Secret Text credential in Jenkins (`Manage Jenkins -> Credentials -> Global`) with ID:
-   `delivery-admin-promo-secret` (any dummy test value, e.g. `demo-promo-token-2026`).
-2. Point Jenkins Pipeline Job to branch `lab7` of `https://github.com/grrraaaa/IPPOR.git`.
-3. Run **Build with Parameters** and select `APP_ENV` = `dev` or `test`.

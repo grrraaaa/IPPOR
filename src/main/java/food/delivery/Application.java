@@ -121,26 +121,36 @@ public class Application {
             config.getAppName(), config.getEnvironment(), config.getMinOrderAmount(), config.getDeliveryFee());
 
         // Order #1: subtotal 550 (accepted in dev where min=300, rejected in test where min=800)
-        placeOrder(service, 1, alice, Arrays.asList(pizza, cola, salad));
+        Order mediumOrder = placeOrder(service, 1, alice, Arrays.asList(pizza, cola, salad));
+        boolean expectMediumAccepted = 550.0 >= config.getMinOrderAmount();
+        if (expectMediumAccepted != (mediumOrder != null)) {
+            throw new IllegalStateException("Smoke check failed: unexpected result for order #1");
+        }
 
         // Order #2: subtotal 900 (accepted in both dev and test, final total depends on deliveryFee)
         Order largeOrder = placeOrder(service, 2, alice, Arrays.asList(pizza, sushi, salad));
+        if (largeOrder == null || largeOrder.getTotal() != 900.0 + config.getDeliveryFee()) {
+            throw new IllegalStateException("Smoke check failed: unexpected total for order #2");
+        }
 
         // Order #3: subtotal 100 (below minimum in both dev and test)
-        placeOrder(service, 3, alice, Collections.singletonList(cola));
+        Order smallOrder = placeOrder(service, 3, alice, Collections.singletonList(cola));
+        if (100.0 < config.getMinOrderAmount() && smallOrder != null) {
+            throw new IllegalStateException("Smoke check failed: order #3 below minimum must be rejected");
+        }
 
         // Admin promo code scenario using secret from environment/Jenkins Credentials
-        if (largeOrder != null) {
-            if (config.hasAdminPromoSecret()) {
-                Order discounted = service.applyAdminPromoCode(
-                    largeOrder, "ADMIN200", 200.0, System.getenv(ApplicationConfig.ENV_ADMIN_SECRET));
-                LOG.info("DEMO RESULT: admin promo applied to order #{}, final total={}",
-                    discounted.getId(), discounted.getTotal());
-            } else {
-                LOG.info("DEMO RESULT: admin promo skipped (no {} secret provided)",
-                    ApplicationConfig.ENV_ADMIN_SECRET);
-            }
+        if (config.hasAdminPromoSecret()) {
+            Order discounted = service.applyAdminPromoCode(
+                largeOrder, "ADMIN200", 200.0, System.getenv(ApplicationConfig.ENV_ADMIN_SECRET));
+            LOG.info("DEMO RESULT: admin promo applied to order #{}, final total={}",
+                discounted.getId(), discounted.getTotal());
+        } else {
+            LOG.info("DEMO RESULT: admin promo skipped (no {} secret provided)",
+                ApplicationConfig.ENV_ADMIN_SECRET);
         }
+        LOG.info("SMOKE CHECK PASSED [env={}, minOrder={}, deliveryFee={}]",
+            config.getEnvironment(), config.getMinOrderAmount(), config.getDeliveryFee());
     }
 
     private static Order placeOrder(OrderService service, int id, Customer customer, List<Dish> dishes) {
