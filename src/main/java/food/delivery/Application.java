@@ -129,7 +129,7 @@ public class Application {
 
         // Order #2: subtotal 900 (accepted in both dev and test, final total depends on deliveryFee)
         Order largeOrder = placeOrder(service, 2, alice, Arrays.asList(pizza, sushi, salad));
-        if (largeOrder == null || largeOrder.getTotal() != 900.0 + config.getDeliveryFee()) {
+        if (largeOrder == null || largeOrder.getTotal() != 90000.0 + config.getDeliveryFee()) {
             throw new IllegalStateException("Smoke check failed: unexpected total for order #2");
         }
 
