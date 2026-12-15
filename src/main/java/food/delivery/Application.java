@@ -74,7 +74,7 @@ public class Application {
                     break;
                 case "POST /orders/below-minimum":
                     submitOrder(exchange, service, orderIds.incrementAndGet(), alice,
-                        Collections.singletonList(pizza));
+                        Collections.singletonList(new Dish("Cola", 100)));
                     break;
                 case "POST /orders/invalid":
                     submitInvalidOrder(exchange, service, orderIds.incrementAndGet(), alice, pizza, -2);
