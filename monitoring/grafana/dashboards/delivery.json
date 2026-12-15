@@ -200,7 +200,28 @@
           "expr": "application_operations_total{job=\"food-delivery\"}",
           "instant": false,
           "range": true,
-          "legendFormat": "Operations"
+          "legendFormat": "Total Operations"
+        },
+        {
+          "refId": "B",
+          "expr": "application_operations_success_total{job=\"food-delivery\"}",
+          "instant": false,
+          "range": true,
+          "legendFormat": "Success"
+        },
+        {
+          "refId": "C",
+          "expr": "application_errors_total{job=\"food-delivery\"}",
+          "instant": false,
+          "range": true,
+          "legendFormat": "Errors"
+        },
+        {
+          "refId": "D",
+          "expr": "food_delivery_notifications_failed_total{job=\"food-delivery\"}",
+          "instant": false,
+          "range": true,
+          "legendFormat": "Notification Failures"
         }
       ],
       "fieldConfig": {

@@ -66,7 +66,9 @@ public final class ApplicationConfig {
         double minOrder = requireNumber(props, "delivery.min.order.amount", false);
         double fee = requireNumber(props, "delivery.fee", true);
         String appName = props.getProperty("app.name", "FoodDelivery").trim();
-        String host = props.getProperty("delivery.host", "127.0.0.1").trim();
+        String envHost = System.getenv("DELIVERY_HOST");
+        String host = (envHost != null && !envHost.trim().isEmpty())
+            ? envHost.trim() : props.getProperty("delivery.host", "127.0.0.1").trim();
         int port = parsePort(props.getProperty("delivery.port", "8081").trim());
         String secret = (adminPromoSecret == null || adminPromoSecret.trim().isEmpty())
             ? null : adminPromoSecret.trim();

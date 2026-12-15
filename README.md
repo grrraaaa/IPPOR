@@ -1,25 +1,26 @@
-# Lab 8 — Automated Deployment with Jenkins (Food Delivery, Variant 5)
+# Lab 9 — Reliability Testing & Failure Handling (Food Delivery, Variant 5)
 
 ## Pipeline stages
-`Checkout → Build → Static Analysis → Test → Package → Deploy (with Backup) → Run and Verify (with Rollback)`
+`Checkout → Build → Static Analysis → Test → Reliability Testing → Package → Deploy → Run and Verify`
 
-## Deployment directory (outside project)
-```
-C:\JenkinsDeploy\FoodDelivery\
-├── application.jar
-├── config\
-│   ├── dev.properties
-│   └── test.properties
-└── backup\
-    └── previous-application.jar
-```
-
-## Run deployed JAR manually
+## Run tests
 ```powershell
-$env:APP_ADMIN_PROMO_SECRET = "demo-secret-123"
-$env:APP_CONFIG = "C:\JenkinsDeploy\FoodDelivery\config\dev.properties"
-java -jar C:\JenkinsDeploy\FoodDelivery\application.jar --demo
+mvn -B checkstyle:check
+mvn -B test "-Dtest=!*ReliabilityTest"
+mvn -B test "-Dtest=*ReliabilityTest"
+mvn -B package -DskipTests
+```
 
-$env:APP_CONFIG = "C:\JenkinsDeploy\FoodDelivery\config\test.properties"
-java -jar C:\JenkinsDeploy\FoodDelivery\application.jar --demo
+## Live Monitoring (Prometheus + Grafana)
+```powershell
+docker compose up -d
+# Valid order (201)
+Invoke-RestMethod -Method Post http://127.0.0.1:8081/orders
+# Below minimum (400)
+Invoke-WebRequest -Method Post http://127.0.0.1:8081/orders/below-minimum -SkipHttpErrorCheck
+# Invalid negative quantity (400)
+Invoke-WebRequest -Method Post http://127.0.0.1:8081/orders/invalid -SkipHttpErrorCheck
+# Failing notification dependency (201, order saved, notification error metric++)
+Invoke-RestMethod -Method Post http://127.0.0.1:8081/orders/notify-fail
+# Prometheus: http://127.0.0.1:9090 | Grafana: http://127.0.0.1:3001
 ```

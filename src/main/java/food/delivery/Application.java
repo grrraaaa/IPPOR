@@ -51,7 +51,11 @@ public class Application {
             return;
         }
 
-        OrderService service = new OrderService(new InMemoryOrderRepository(), registry, config);
+        OrderRepository repo = new InMemoryOrderRepository();
+        OrderService service = new OrderService(repo, registry, config);
+        OrderService failingNotifyService = new OrderService(repo, registry, config, msg -> {
+            throw new IllegalStateException("Notification service is unavailable");
+        });
         AtomicInteger orderIds = new AtomicInteger();
         Customer alice = new Customer(1, "Alice");
         Dish pizza = new Dish("Pizza", 300);
@@ -71,6 +75,13 @@ public class Application {
                 case "POST /orders/below-minimum":
                     submitOrder(exchange, service, orderIds.incrementAndGet(), alice,
                         Collections.singletonList(pizza));
+                    break;
+                case "POST /orders/invalid":
+                    submitInvalidOrder(exchange, service, orderIds.incrementAndGet(), alice, pizza, -2);
+                    break;
+                case "POST /orders/notify-fail":
+                    submitOrder(exchange, failingNotifyService, orderIds.incrementAndGet(), alice,
+                        Arrays.asList(pizza, sushi, sushi));
                     break;
                 default:
                     respond(exchange, 404, "Endpoint not found\n");
@@ -95,6 +106,16 @@ public class Application {
             return;
         }
         respond(exchange, 201, "Created order #" + order.getId() + ", total=" + order.getTotal() + "\n");
+    }
+
+    private static void submitInvalidOrder(HttpExchange exchange, OrderService service, int id,
+                                           Customer customer, Dish dish, int quantity) throws IOException {
+        try {
+            service.placeOrder(id, customer, dish, quantity);
+            respond(exchange, 201, "Created order #" + id + "\n");
+        } catch (IllegalArgumentException e) {
+            respond(exchange, 400, e.getMessage() + "\n");
+        }
     }
 
     private static void respond(HttpExchange exchange, int status, String message) throws IOException {

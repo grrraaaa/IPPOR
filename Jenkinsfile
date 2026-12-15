@@ -37,7 +37,13 @@ pipeline {
         }
         stage('Test') {
             steps {
-                bat 'mvn -B test'
+                bat 'mvn -B test "-Dtest=!*ReliabilityTest"'
+            }
+        }
+        stage('Reliability Testing') {
+            steps {
+                echo 'Running reliability tests (negative, boundary, failure simulation)...'
+                bat 'mvn -B test "-Dtest=*ReliabilityTest"'
             }
         }
         stage('Package') {
@@ -115,7 +121,7 @@ pipeline {
     }
 
     post {
-        success { echo "DEPLOY SUCCESS: Build -> Static Analysis -> Test -> Package -> Deploy -> Run and Verify (${params.ENVIRONMENT}) passed" }
+        success { echo "DEPLOY SUCCESS: Build -> Static Analysis -> Test -> Reliability Testing -> Package -> Deploy -> Run and Verify (${params.ENVIRONMENT}) passed" }
         failure { echo 'DEPLOY FAILURE: check Console Output (tests, deploy, smoke check or rollback)' }
     }
 }

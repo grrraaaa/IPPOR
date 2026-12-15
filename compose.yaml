@@ -4,6 +4,7 @@ services:
     working_dir: /app
     environment:
       APP_CONFIG: /app/config/dev.properties
+      DELIVERY_HOST: "0.0.0.0"
     command: ["java", "-jar", "delivery.jar"]
     ports:
       - "127.0.0.1:8081:8081"
