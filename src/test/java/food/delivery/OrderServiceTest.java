@@ -54,7 +54,7 @@ class OrderServiceTest {
         Order order = devService.placeOrder(1, bob, Arrays.asList(pizza, cola, salad));
         assertEquals(550.0, order.getSubtotal());
         assertEquals(100.0, order.getDeliveryFee());
-        assertEquals(999.0, order.getTotal());
+        assertEquals(650.0, order.getTotal());
         assertEquals(1, ((InMemoryOrderRepository) repo).size());
         assertTrue(registry.scrape().contains("application_operations_total 1.0\n"));
         assertTrue(registry.scrape().contains("application_operations_success_total 1.0\n"));
