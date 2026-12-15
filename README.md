@@ -23,3 +23,16 @@ java -jar C:\JenkinsDeploy\FoodDelivery\application.jar --demo
 $env:APP_CONFIG = "C:\JenkinsDeploy\FoodDelivery\config\test.properties"
 java -jar C:\JenkinsDeploy\FoodDelivery\application.jar --demo
 ```
+
+
+
+
+
+git commit -am "test: break smoke check"
+git push origin lab8
+
+
+  
+powershell
+git revert --no-edit HEAD
+git push origin lab8
